@@ -1,0 +1,15 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.env
+.env.local
+*.log
+.DS_Store
+fx.json
+probe.json
+following.json
+p1.json
+p2.json
+
+.workbuddy/

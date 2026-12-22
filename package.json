@@ -1,0 +1,33 @@
+{
+  "name": "x-digest",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "每天把你在 X 上关注的人昨天发的帖子收进一个可以打分的日报站。",
+  "scripts": {
+    "dev:web": "vite",
+    "build:web": "vite build",
+    "build": "npm run build:web",
+    "dev": "wrangler dev --port 8787",
+    "db:migrate": "wrangler d1 migrations apply x-digest-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply x-digest-db",
+    "fetch": "tsx scripts/fetch-day.ts",
+    "test": "vitest run",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.6.14",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8",
+    "wrangler": "^4.0.0"
+  }
+}

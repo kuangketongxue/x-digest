@@ -1,0 +1,31 @@
+name = "x-digest"
+main = "src/worker/index.ts"
+compatibility_date = "2026-12-22"
+
+# 前端构建产物（npm run build）
+[assets]
+directory = "./dist/web"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "x-digest-db"
+database_id = "REPLACE_WITH_D1_ID"
+migrations_dir = "migrations"
+
+[triggers]
+# UTC 16:00–19:59 = 北京时间 00:00–03:59，每分钟处理一批（每批 6 个博主）
+crons = ["*/1 16-19 * * *", "30 17 * * *", "0 19 * * *"]
+
+[vars]
+# 抓谁的关注列表（你的 X 用户名，不带 @）
+FOLLOWING_OF = "kuangketongxue"
+# 备用名单：关注列表读不到时，用逗号分隔的 handle 兜底
+HANDLES = ""
+BATCH_SIZE = "3"
+# AI_MODEL = "@cf/meta/llama-3.1-8b-instruct"
+
+# 想启用 AI 摘要时取消下面三行注释（Workers AI 免费额度；失败会自动退化为摘录）
+# [ai]
+# binding = "AI"

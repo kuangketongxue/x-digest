@@ -1,0 +1,7 @@
+# 本地开发覆盖（wrangler dev 会读 .dev.vars）
+# 部署时用 `wrangler secret put` 或 wrangler.toml 的 [vars]
+FOLLOWING_OF=kuangketongxue
+HANDLES=
+BATCH_SIZE=15
+FETCH_TOKEN=
+AI_MODEL=@cf/meta/llama-3.1-8b-instruct
