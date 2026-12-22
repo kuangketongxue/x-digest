@@ -88,8 +88,8 @@ npx wrangler secret put FETCH_TOKEN
 1. **关注列表**：每 12 小时读一次 `/2/profile/<你>/following`，把博主写进 `authors`。
    所以今天新关注的人，最晚明天就会进日报；取关的人不会删历史帖子。
 2. **每日任务**：每天为「当前所有博主」在 `fetch_tasks` 里补一行待抓任务（`INSERT OR IGNORE`，不会重置已有进度）。
-3. **分批抓**：Cron 每次认领 15 个博主，调 `/2/profile/<handle>/statuses?since=…&with_replies=true&groupthreads=true`，
-   最多翻 3 页，只保留落在北京时间 00:00–24:00 的帖子。
+3. **分批抓**：Cron 每分钟认领 3 个博主，调 `/2/profile/<handle>/statuses?since=…&with_replies=true&groupthreads=true`，
+   最多翻 2 页，只保留落在北京时间 00:00–24:00 的帖子。单批有 18 秒软截止，避免撞上 Worker 免费版 30 秒墙钟。
 4. **过滤**：默认收原创、引用、自己回复自己的串推；排除纯转推和回复别人。可以在 `normalize.ts` 改。
 5. **幂等**：帖子按 X id `ON CONFLICT` 更新，重复抓不会产生重复行。
 6. **限流**：遇到 429/403 会把任务退回队列，下一轮（2 分钟后）继续。

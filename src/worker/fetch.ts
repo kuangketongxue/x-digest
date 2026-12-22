@@ -32,7 +32,7 @@ function sleep(ms: number): Promise<void> {
  * fxtwitter 偶发返回 404/500（同一 URL 重试一次就正常），
  * 所以这里对可重试状态码做几次退避重试，别把偶发失败当成永久失败。
  */
-async function apiGet(path: string, retries = 3): Promise<any> {
+async function apiGet(path: string, retries = 2): Promise<any> {
   let last: unknown = null;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
@@ -50,7 +50,7 @@ async function apiGet(path: string, retries = 3): Promise<any> {
       last = e;
       if (attempt === retries - 1) throw e;
     }
-    await sleep(1500 * (attempt + 1));
+    await sleep(1000 * (attempt + 1));
   }
   throw last instanceof Error ? last : new Error("请求失败");
 }
@@ -224,8 +224,13 @@ async function seedTasks(env: Env, day: string): Promise<number> {
   return ids.length;
 }
 
-/** 抓一个博主某天的帖子（最多 2 页，遇 429 抛出） */
-export async function fetchAuthorDay(env: Env, handle: string, day: string): Promise<NormalizedPost[]> {
+/** 抓一个博主某天的帖子（最多 2 页；受 deadline 约束，别把 Worker 墙钟吃光） */
+export async function fetchAuthorDay(
+  env: Env,
+  handle: string,
+  day: string,
+  deadline = Number.POSITIVE_INFINITY,
+): Promise<NormalizedPost[]> {
   const { start, end } = dayRange(day);
   const since = Math.floor(start / 1000);
   const out: NormalizedPost[] = [];
@@ -233,6 +238,7 @@ export async function fetchAuthorDay(env: Env, handle: string, day: string): Pro
   let cursor: string | null = null;
 
   for (let page = 0; page < MAX_PAGES_PER_AUTHOR; page++) {
+    if (Date.now() > deadline) break;
     const qs = new URLSearchParams({
       count: "100",
       with_replies: "true",
@@ -250,6 +256,8 @@ export async function fetchAuthorDay(env: Env, handle: string, day: string): Pro
     }
     cursor = data?.cursor?.bottom ?? null;
     if (!cursor) break;
+    // 一页没满，说明没有更多了，别多花一次请求
+    if ((data.results ?? []).length < 50) break;
   }
   return out;
 }
@@ -371,17 +379,21 @@ export async function runFetch(env: Env, day: string, maxTasks?: number): Promis
 
   const rows = claimed.results ?? [];
   let softFails = 0;
+  const deadline = Date.now() + 18000;
+  const processed = new Set<string>();
 
   await pool(rows, CONCURRENCY, async (row) => {
+    if (Date.now() > deadline) return;
     const handle = row.author_id;
     try {
-      const posts = await fetchAuthorDay(env, handle, day);
+      const posts = await fetchAuthorDay(env, handle, day, deadline);
       await storePosts(env, posts);
       await env.DB.prepare(
         "UPDATE fetch_tasks SET status = 'done', posts = ?, error = NULL, updated_at = ? WHERE day = ? AND author_id = ?",
       )
         .bind(posts.length, nowIso(), day, handle)
         .run();
+      processed.add(handle);
       summary.posts += posts.length;
       summary.done += 1;
       softFails = 0;
@@ -393,6 +405,7 @@ export async function runFetch(env: Env, day: string, maxTasks?: number): Promis
       )
         .bind(permanent ? "failed" : "pending", e.message.slice(0, 300), nowIso(), day, handle)
         .run();
+      processed.add(handle);
       if (permanent) summary.failed += 1;
       summary.errors.push({ handle, error: e.message });
       if (e.status === 404 || e.status === 429 || (e.status ?? 0) >= 500) {
@@ -405,6 +418,18 @@ export async function runFetch(env: Env, day: string, maxTasks?: number): Promis
       }
     }
   });
+
+  // 本批时间到了但还没处理的，退回队列，下一轮接着来
+  const unprocessed = rows.filter((r) => !processed.has(r.author_id));
+  if (unprocessed.length) {
+    await env.DB.batch(
+      unprocessed.map((r) =>
+        env.DB
+          .prepare("UPDATE fetch_tasks SET status = 'pending', error = '本批时间到，下轮继续', updated_at = ? WHERE day = ? AND author_id = ?")
+          .bind(nowIso(), day, r.author_id),
+      ),
+    );
+  }
 
   const left = await env.DB
     .prepare("SELECT COUNT(*) AS n FROM fetch_tasks WHERE day = ? AND status = 'pending'")
