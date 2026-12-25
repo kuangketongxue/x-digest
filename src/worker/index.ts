@@ -2,8 +2,11 @@ import { Hono } from "hono";
 import { dayKey, shiftDay, yesterdayKey } from "../shared/day";
 import type { DaySummary, PostRow, Stats } from "../shared/types";
 import { buildDigest, getDigest } from "./ai";
+import { withDb } from "./db";
 import type { Env, ExecutionContext } from "./env";
 import { runFetch, storePosts } from "./fetch";
+
+export { DigestDB } from "./do";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -12,6 +15,7 @@ app.use("*", async (c, next) => {
     if (!c.env.ASSETS) return c.text("前端尚未构建，请先 npm run build", 503);
     return c.env.ASSETS.fetch(c.req.raw);
   }
+  c.env = withDb(c.env);
   await next();
 });
 
@@ -230,6 +234,19 @@ app.post("/api/fetch", async (c) => {
   return json(c, summary);
 });
 
+// GET 版本：立即返回，抓取在后台跑完（方便浏览器地址栏/外部工具触发）
+app.get("/api/fetch", async (c) => {
+  if (!tokenOk(c)) return json(c, { error: "无权限" }, 403);
+  const day = c.req.query("day") || yesterdayKey();
+  const task = runFetch(c.env, day, Number(c.env.BATCH_SIZE ?? 3)).catch((e) => console.error("manual fetch failed", e));
+  try {
+    c.executionCtx.waitUntil(task);
+  } catch {
+    await task;
+  }
+  return json(c, { started: true, day });
+});
+
 app.post("/api/ingest", async (c) => {
   if (!tokenOk(c)) return json(c, { error: "无权限" }, 403);
   const body = await c.req.json<{ posts?: any[] }>();
@@ -254,15 +271,16 @@ app.post("/api/digest", async (c) => {
 export default {
   fetch: app.fetch,
   async scheduled(event: { cron: string }, env: Env, ctx: ExecutionContext) {
+    const e = withDb(env);
     const today = dayKey();
     const yesterday = shiftDay(today, -1);
     ctx.waitUntil(
       (async () => {
         try {
-          const s = await runFetch(env, yesterday, 3);
-          if (s.pending === 0) await runFetch(env, today, 2);
+          const s = await runFetch(e, yesterday, 3);
+          if (s.pending === 0) await runFetch(e, today, 2);
           if (event.cron === "30 17 * * *" || event.cron === "0 19 * * *") {
-            await buildDigest(env, yesterday);
+            await buildDigest(e, yesterday);
           }
         } catch (err) {
           console.error("scheduled failed", err);

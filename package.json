@@ -9,8 +9,6 @@
     "build:web": "vite build",
     "build": "npm run build:web",
     "dev": "wrangler dev --port 8787",
-    "db:migrate": "wrangler d1 migrations apply x-digest-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply x-digest-db",
     "fetch": "tsx scripts/fetch-day.ts",
     "test": "vitest run",
     "deploy": "npm run build && wrangler deploy"

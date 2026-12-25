@@ -1,5 +1,7 @@
 export interface Env {
   DB: D1Database;
+  /** Durable Object：真正存数据的 SQLite（env.DB 由 withDb 代理到它） */
+  DIGEST_DO?: any;
   ASSETS: Fetcher;
   AI?: Ai;
   /** 抓谁的关注列表，例如 kuangketongxue */

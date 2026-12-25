@@ -7,15 +7,20 @@ compatibility_date = "2026-12-22"
 directory = "./dist/web"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# 先让 Worker 处理，再决定走 API 还是静态资源
+run_worker_first = true
 
-[[d1_databases]]
-binding = "DB"
-database_name = "x-digest-db"
-database_id = "REPLACE_WITH_D1_ID"
-migrations_dir = "migrations"
+# 数据存在 Durable Object 自带的 SQLite 里，不需要 D1 / 任何额外权限
+[[durable_objects.bindings]]
+name = "DIGEST_DO"
+class_name = "DigestDB"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DigestDB"]
 
 [triggers]
-# UTC 16:00–19:59 = 北京时间 00:00–03:59，每分钟处理一批（每批 6 个博主）
+# UTC 16:00–19:59 = 北京时间 00:00–03:59，每分钟处理一批（每批 3 个博主）
 crons = ["*/1 16-19 * * *", "30 17 * * *", "0 19 * * *"]
 
 [vars]
