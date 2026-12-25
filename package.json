@@ -11,7 +11,8 @@
     "dev": "wrangler dev --port 8787",
     "fetch": "tsx scripts/fetch-day.ts",
     "test": "vitest run",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:pages": "npm run build && wrangler pages deploy dist/web --project-name kuang-x-digest --branch main"
   },
   "dependencies": {
     "hono": "^4.6.14",

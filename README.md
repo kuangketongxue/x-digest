@@ -60,6 +60,19 @@ curl "https://x-digest.<子域名>.workers.dev/api/fetch?day=2026-12-21"
 
 > 用 API Token 部署时，权限只需要 **Workers 脚本 → 编辑**，不需要 D1、不需要 KV。
 
+### 可选：pages.dev 备用入口
+
+`src/web/public/_worker.js` 是 Cloudflare Pages 高级模式入口：静态页面由 Pages 提供，
+`/api/*` 在服务端转发给上面部署的 Worker，多一个 `https://<项目名>.pages.dev` 地址：
+
+```bash
+npx wrangler pages project create 你的项目名 --production-branch main
+npx wrangler pages deploy dist/web --project-name 你的项目名 --branch main
+```
+
+`API_ORIGIN` 默认指向作者的 Worker，可在 Pages 环境变量里覆盖成你自己的 Worker 地址。
+（`src/web/public/_worker.js` 里的 `DEFAULT_API_ORIGIN` 也需要改成你的。）
+
 ### 可选：只让自己能访问
 
 在 Cloudflare Zero Trust 里给 `*.workers.dev` 或自定义域名开 **Access**（邮箱验证码，免费），

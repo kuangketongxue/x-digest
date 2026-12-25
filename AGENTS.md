@@ -52,6 +52,8 @@ npm run fetch -- --day=yesterday --handle=karpathy
 ## 当前状态（2026-12-25）
 
 - 已上线：https://x-digest.rest-reminder-ai.workers.dev （账号 rest-reminder-ai 子域，DO 存储，Cron 每天 00:00–03:59 北京时间每分钟一批）。
+- 备用入口（Pages 代理）：https://kuang-x-digest.pages.dev （项目 kuang-x-digest，`src/web/public/_worker.js` 把 /api 转发给上面的 Worker；`npm run deploy:pages`）。注意本机直连 pages.dev 也不稳定（实测 2/6 成功），只是备用。
+- 2026-12-25 19:xx 实测：workers.dev 在本机 DNS 被污染（假 IP），pages.dev 可解析但连接时通时断；要稳定不挂 VPN 只能绑自定义域名（账号下暂无 zone）。
 - 已设 secret `FETCH_TOKEN`（值在 `.workbuddy/fetch-token.txt`，不入库）；`/api/fetch` 支持 GET 触发后台抓取。
 - 本机直接访问 workers.dev 被 DNS 污染，需要开 sing-box 代理或用自定义域名；GitHub 直连也不通，推送走 `.workbuddy/push-github.mjs`（GitHub API）。
 - GitHub：https://github.com/kuangketongxue/x-digest（公开）。
